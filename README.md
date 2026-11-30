@@ -1,5 +1,9 @@
 # AX900 PCIe WiFi 6 + Bluetooth 5.x Linux Driver (`AIC8800D80` / `AIC8800M80P`)
 
+<p align="center">
+  <img src="docs/fv-ax900pro.png" alt="Placa PCIe FV-AX900Pro (AIC8800D80 / AIC8800M80P) WiFi 6 + Bluetooth" width="360">
+</p>
+
 Driver Linux completo (WiFi 6 + Bluetooth) para placas PCIe **AX900** baseadas no chipset **AICSemi AIC8800D80 / AIC8800M80P / AIC8800D80X2**, desenvolvido a partir da engenharia reversa do driver Windows funcional (`aicpciewifi_x64.sys` de 2025) e unificado com o SDK Linux para kernels modernos (**Linux 6.x e 7.x+**, GCC e Clang/LLVM + Full LTO).
 
 ---
