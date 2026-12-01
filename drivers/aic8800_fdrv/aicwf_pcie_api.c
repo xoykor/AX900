@@ -15,7 +15,7 @@ void aicwf_pcie_cfg_x(struct aic_pci_dev *adev, u32 addr, u32 wr)
     //LOG_INFO("w %08x %08x, %08x -> %08x", addr, wr, rd, bk);
 }
 
-void aic_pcie_map_set(struct aic_pci_dev *adev, u8 idx, u32 base, u32 limt, u32 addr)
+static void aic_pcie_map_set(struct aic_pci_dev *adev, u8 idx, u32 base, u32 limt, u32 addr)
 {
     u32 bar0 ;
     // set aic pcie map table, tbl[idx] map [base] to [addr] in [limt] on bar0

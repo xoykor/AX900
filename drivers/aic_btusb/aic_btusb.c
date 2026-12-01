@@ -1529,7 +1529,7 @@ static void btchr_exit(void)
 }
 #endif
 
-int send_hci_cmd(firmware_info *fw_info)
+static int send_hci_cmd(firmware_info *fw_info)
 {
 
     int len = 0;
@@ -1558,7 +1558,7 @@ int send_hci_cmd(firmware_info *fw_info)
 
 }
 
-int rcv_hci_evt(firmware_info *fw_info)
+static int rcv_hci_evt(firmware_info *fw_info)
 {
     int ret_len = 0, ret_val = 0;
     int i;
@@ -1583,7 +1583,7 @@ int rcv_hci_evt(firmware_info *fw_info)
     }
 }
 
-int set_bt_onoff(firmware_info *fw_info, uint8_t onoff)
+static int __maybe_unused set_bt_onoff(firmware_info *fw_info, uint8_t onoff)
 {
     int ret_val;
 
@@ -1617,7 +1617,7 @@ u32 fwcfg_tbl[][2] = {
     {0x40200024, 0x0000011d},
 };
 
-int fw_config(firmware_info* fw_info)
+static int fw_config(firmware_info* fw_info)
 {
     int ret_val = -1;
     struct hci_dbg_rd_mem_cmd *rd_cmd;
@@ -1699,7 +1699,7 @@ int fw_config(firmware_info* fw_info)
     return ret_val;
 }
 
-int system_config(firmware_info *fw_info)
+static int system_config(firmware_info *fw_info)
 {
     int ret_val = -1;
     struct hci_dbg_rd_mem_cmd *rd_cmd;
@@ -1794,7 +1794,7 @@ int system_config(firmware_info *fw_info)
     return ret_val;
 }
 
-int check_fw_status(firmware_info* fw_info)
+static int check_fw_status(firmware_info* fw_info)
 {
     struct fw_status *read_ver_rsp;
     int ret_val = -1;
@@ -1824,7 +1824,7 @@ int check_fw_status(firmware_info* fw_info)
     return read_ver_rsp->status;
 }
 
-int download_data(firmware_info *fw_info, u32 fw_addr, char *filename)
+static int download_data(firmware_info *fw_info, u32 fw_addr, char *filename)
 {
     unsigned int i=0;
     int size;
@@ -2031,7 +2031,7 @@ static struct aicbt_info_t aicbt_info = {
     .txpwr_lvl     = AICBT_TXPWR_LVL_DEFAULT,
 };
 
-int patch_table_load(firmware_info *fw_info, struct aicbt_patch_table *_head)
+static int patch_table_load(firmware_info *fw_info, struct aicbt_patch_table *_head)
 {
     struct aicbt_patch_table *head, *p;
     int i;
@@ -2275,7 +2275,7 @@ int aicbt_patch_table_free(struct aicbt_patch_table **head)
     return 0;
 }
 
-int get_patch_addr_from_patch_table(firmware_info *fw_info, char *filename, uint32_t *fw_patch_base_addr)
+static int get_patch_addr_from_patch_table(firmware_info *fw_info, char *filename, uint32_t *fw_patch_base_addr)
 {
     int size;
     int ret = 0;
@@ -2346,7 +2346,7 @@ err:
 
 
 
-int patch_table_download(firmware_info *fw_info, char *filename)
+static int patch_table_download(firmware_info *fw_info, char *filename)
 {
     struct aicbt_patch_table *head = NULL;
     struct aicbt_patch_table *new = NULL;
@@ -2520,7 +2520,7 @@ end:
 
 //for 8800dc end
 
-firmware_info *firmware_info_init(struct usb_interface *intf)
+static firmware_info *firmware_info_init(struct usb_interface *intf)
 {
     struct usb_device *udev = interface_to_usbdev(intf);
     firmware_info *fw_info;
@@ -2576,7 +2576,7 @@ if(g_chipid == PRODUCT_ID_AIC8801 || g_chipid == PRODUCT_ID_AIC8800D80){
 }
 
 
-void firmware_info_destroy(struct usb_interface *intf)
+static void firmware_info_destroy(struct usb_interface *intf)
 {
     firmware_info *fw_info;
     struct usb_device *udev;
@@ -2639,48 +2639,57 @@ static int inc_tx(struct btusb_data *data)
     return rv;
 }
 
-void check_sco_event(struct urb *urb)
+static void check_sco_event(struct urb *urb)
 {
-    u8* opcode = (u8*)(urb->transfer_buffer);
+    u8 *opcode = (u8 *)(urb->transfer_buffer);
     u8 status;
     static uint16_t sco_handle = 0;
     uint16_t handle;
     u8 air_mode = 0;
-    struct hci_dev *hdev = urb->context;
+    struct hci_dev *hdev __maybe_unused = urb->context;
 #ifdef CONFIG_SCO_OVER_HCI
     struct btusb_data *data = GET_DRV_DATA(hdev);
-    AIC_sco_card_t  *pSCOSnd = data->pSCOSnd;
+    AIC_sco_card_t *pSCOSnd = data->pSCOSnd;
 #endif
 
     switch (*opcode) {
     case HCI_EV_SYNC_CONN_COMPLETE:
-        AICBT_INFO("%s: HCI_EV_SYNC_CONN_COMPLETE(0x%02x)", __func__, *opcode);
+        if (urb->actual_length < 19)
+            break;
         status = *(opcode + 2);
-        sco_handle = *(opcode + 3) | *(opcode + 4) << 8;
+        handle = *(opcode + 3) | (*(opcode + 4) << 8);
         air_mode = *(opcode + 18);
-		printk("%s status:%d,air_mode:%d \r\n", __func__, status,air_mode);
+        AICBT_INFO("%s: HCI_EV_SYNC_CONN_COMPLETE status=0x%02x handle=0x%04x air_mode=0x%02x",
+                   __func__, status, handle, air_mode);
         if (status == 0) {
-            hdev->conn_hash.sco_num++;
-			hdev->notify(hdev, 0);
-            //schedule_work(&data->work);
-            if (air_mode == 0x03) {
+            sco_handle = handle;
+            if (air_mode == 0x03)
                 set_select_msbc(CODEC_MSBC);
-            }
+            else
+                set_select_msbc(CODEC_CVSD);
+#if (CONFIG_BLUEDROID) || (HCI_VERSION_CODE < KERNEL_VERSION(3, 18, 0))
+            /* Modern Linux kernels maintain conn_hash.sco_num and call notify() in hci_event.c */
+            hdev->conn_hash.sco_num++;
+            hdev->notify(hdev, 0);
+#endif
         }
         break;
     case HCI_EV_DISCONN_COMPLETE:
-        AICBT_INFO("%s: HCI_EV_DISCONN_COMPLETE(0x%02x)", __func__, *opcode);
+        if (urb->actual_length < 6)
+            break;
         status = *(opcode + 2);
-        handle = *(opcode + 3) | *(opcode + 4) << 8;
-        if (status == 0 && sco_handle == handle) {
-            hdev->conn_hash.sco_num--;
-			hdev->notify(hdev, 0);
+        handle = *(opcode + 3) | (*(opcode + 4) << 8);
+        if (status == 0 && sco_handle && sco_handle == handle) {
+            AICBT_DBG("%s: SCO disconnected handle=0x%04x", __func__, handle);
+            sco_handle = 0;
             set_select_msbc(CODEC_CVSD);
-            //schedule_work(&data->work);
+#if (CONFIG_BLUEDROID) || (HCI_VERSION_CODE < KERNEL_VERSION(3, 18, 0))
+            hdev->conn_hash.sco_num--;
+            hdev->notify(hdev, 0);
+#endif
 #ifdef CONFIG_SCO_OVER_HCI
-			if (test_bit(ALSA_CAPTURE_RUNNING, &pSCOSnd->states)) {
-				mod_timer(&snd_cap_timer.cap_timer,jiffies + msecs_to_jiffies(3));
-			}
+            if (test_bit(ALSA_CAPTURE_RUNNING, &pSCOSnd->states))
+                mod_timer(&snd_cap_timer.cap_timer, jiffies + msecs_to_jiffies(3));
 #endif
         }
         break;
@@ -2885,7 +2894,7 @@ static int btusb_recv_isoc(struct btusb_data *data, void *buffer, int count)
 
 static void btusb_intr_complete(struct urb *urb)
 {
-    struct hci_dev *hdev = urb->context;
+    struct hci_dev *hdev __maybe_unused = urb->context;
     struct btusb_data *data = GET_DRV_DATA(hdev);
     int err;
 
@@ -2992,7 +3001,7 @@ static int btusb_submit_intr_urb(struct hci_dev *hdev, gfp_t mem_flags)
 
 static void btusb_bulk_complete(struct urb *urb)
 {
-    struct hci_dev *hdev = urb->context;
+    struct hci_dev *hdev __maybe_unused = urb->context;
     struct btusb_data *data = GET_DRV_DATA(hdev);
     int err;
 
@@ -3096,7 +3105,7 @@ static int btusb_submit_bulk_urb(struct hci_dev *hdev, gfp_t mem_flags)
 
 static void btusb_isoc_complete(struct urb *urb)
 {
-    struct hci_dev *hdev = urb->context;
+    struct hci_dev *hdev __maybe_unused = urb->context;
     struct btusb_data *data = GET_DRV_DATA(hdev);
     int i, err;
 	unsigned int total_length = 0;
@@ -3326,10 +3335,13 @@ static int btusb_shutdown(struct hci_dev *hdev)
 #endif
 #endif //(CONFIG_BLUEDROID == 0)
 
+#define AIC_BTUSB_BULK_RX_URBS 4
+
 static int btusb_open(struct hci_dev *hdev)
 {
     struct btusb_data *data = GET_DRV_DATA(hdev);
     int err = 0;
+    int i;
 
     AICBT_INFO("%s: Start", __func__);
 
@@ -3339,22 +3351,11 @@ static int btusb_open(struct hci_dev *hdev)
 
     data->intf->needs_remote_wakeup = 1;
 
-#if (CONFIG_BLUEDROID == 0)
-		//err = download_patch(data->fw_info,1);
-		printk(" download_patch %d", err);
-		if (err < 0) {
-			goto failed;
-		}
-#endif
-
-
-    if (test_and_set_bit(HCI_RUNNING, &hdev->flags)){
+    if (test_and_set_bit(HCI_RUNNING, &hdev->flags))
         goto done;
-    }
 
-    if (test_and_set_bit(BTUSB_INTR_RUNNING, &data->flags)){
+    if (test_and_set_bit(BTUSB_INTR_RUNNING, &data->flags))
         goto done;
-    }
 
     err = btusb_submit_intr_urb(hdev, GFP_KERNEL);
     if (err < 0)
@@ -3362,13 +3363,15 @@ static int btusb_open(struct hci_dev *hdev)
 
     err = btusb_submit_bulk_urb(hdev, GFP_KERNEL);
     if (err < 0) {
-        mdelay(URB_CANCELING_DELAY_MS);
         usb_kill_anchored_urbs(&data->intr_anchor);
         goto failed;
     }
 
     set_bit(BTUSB_BULK_RUNNING, &data->flags);
-    btusb_submit_bulk_urb(hdev, GFP_KERNEL);
+    for (i = 1; i < AIC_BTUSB_BULK_RX_URBS; i++) {
+        if (btusb_submit_bulk_urb(hdev, GFP_KERNEL) < 0)
+            break;
+    }
 
 done:
     usb_autopm_put_interface(data->intf);
@@ -3385,7 +3388,6 @@ failed:
 
 static void btusb_stop_traffic(struct btusb_data *data)
 {
-    mdelay(URB_CANCELING_DELAY_MS);
     usb_kill_anchored_urbs(&data->intr_anchor);
     usb_kill_anchored_urbs(&data->bulk_anchor);
     usb_kill_anchored_urbs(&data->isoc_anchor);
@@ -3435,7 +3437,6 @@ static int btusb_close(struct hci_dev *hdev)
     usb_autopm_put_interface(data->intf);
 
 failed:
-    mdelay(URB_CANCELING_DELAY_MS);
     usb_scuttle_anchored_urbs(&data->deferred);
     return 0;
 }
@@ -3446,7 +3447,6 @@ static int btusb_flush(struct hci_dev *hdev)
 
     AICBT_DBG("%s", __func__);
 
-    mdelay(URB_CANCELING_DELAY_MS);
     usb_kill_anchored_urbs(&data->tx_anchor);
 
     return 0;
@@ -3605,11 +3605,11 @@ static void playback_work(struct work_struct *work)
 #endif
 
 #if (CONFIG_BLUEDROID) || (HCI_VERSION_CODE < KERNEL_VERSION(3, 13, 0))
-int btusb_send_frame(struct sk_buff *skb)
+static int btusb_send_frame(struct sk_buff *skb)
 {
     struct hci_dev *hdev = (struct hci_dev *) skb->dev;
 #else
-int btusb_send_frame(struct hci_dev *hdev, struct sk_buff *skb)
+static int btusb_send_frame(struct hci_dev *hdev, struct sk_buff *skb)
 {
 #endif
     //struct hci_dev *hdev = (struct hci_dev *) skb->dev;
@@ -3665,8 +3665,8 @@ int btusb_send_frame(struct hci_dev *hdev, struct sk_buff *skb)
     case HCI_ACLDATA_PKT:
         if (bt_cb(skb)->pkt_type == HCI_COMMAND_PKT) {
             print_command(skb);
-            opcode = (u16*)(skb->data);
-            printk("aic cmd:0x%04x", *opcode);
+            opcode = (u16 *)(skb->data);
+            AICBT_DBG("aic cmd:0x%04x", *opcode);
         } else {
             print_acl(skb, 1);
         }
@@ -3680,8 +3680,11 @@ int btusb_send_frame(struct hci_dev *hdev, struct sk_buff *skb)
         pipe = usb_sndbulkpipe(data->udev,
                     data->bulk_tx_ep->bEndpointAddress);
 
-		usb_fill_bulk_urb(urb, data->udev, pipe,
-			skb->data, skb->len, btusb_tx_complete, skb);
+        usb_fill_bulk_urb(urb, data->udev, pipe,
+                skb->data, skb->len, btusb_tx_complete, skb);
+        if (le16_to_cpu(data->bulk_tx_ep->wMaxPacketSize) > 0 &&
+            (skb->len % le16_to_cpu(data->bulk_tx_ep->wMaxPacketSize)) == 0)
+            urb->transfer_flags |= URB_ZERO_PACKET;
 
         hdev->stat.acl_tx++;
         break;
@@ -3851,6 +3854,54 @@ static int check_controller_support_msbc( struct usb_device *udev)
     return 0;
 }
 #endif
+/**
+ * aic_find_isoc_alt - Select the smallest ISOC alternate setting whose
+ * packet size is at least @target_mps (or the highest available if smaller).
+ */
+static int aic_find_isoc_alt(struct btusb_data *data, u16 target_mps)
+{
+    struct usb_interface *intf = data->isoc;
+    int best_alt = -1;
+    u16 best_mps = 0;
+    int fallback_alt = 1;
+    u16 fallback_mps = 0;
+    unsigned int i, j;
+
+    if (!intf)
+        return 1;
+
+    for (i = 0; i < intf->num_altsetting; i++) {
+        struct usb_host_interface *alt = &intf->altsetting[i];
+        u16 in_mps = 0, out_mps = 0, mps;
+
+        if (alt->desc.bAlternateSetting == 0)
+            continue;
+
+        for (j = 0; j < alt->desc.bNumEndpoints; j++) {
+            const struct usb_endpoint_descriptor *ep = &alt->endpoint[j].desc;
+            if (usb_endpoint_is_isoc_in(ep))
+                in_mps = le16_to_cpu(ep->wMaxPacketSize);
+            else if (usb_endpoint_is_isoc_out(ep))
+                out_mps = le16_to_cpu(ep->wMaxPacketSize);
+        }
+
+        mps = min(in_mps, out_mps);
+        if (!mps)
+            continue;
+
+        if (mps > fallback_mps) {
+            fallback_mps = mps;
+            fallback_alt = alt->desc.bAlternateSetting;
+        }
+        if (mps >= target_mps && (best_alt < 0 || mps < best_mps)) {
+            best_mps = mps;
+            best_alt = alt->desc.bAlternateSetting;
+        }
+    }
+
+    return best_alt >= 0 ? best_alt : fallback_alt;
+}
+
 static void btusb_work(struct work_struct *work)
 {
     struct btusb_data *data = container_of(work, struct btusb_data, work);
@@ -3860,62 +3911,41 @@ static void btusb_work(struct work_struct *work)
 #ifdef CONFIG_SCO_OVER_HCI
     AIC_sco_card_t  *pSCOSnd = data->pSCOSnd;
 #endif
-	printk("%s data->sco_num:%d \r\n", __func__, data->sco_num);
-	
+    AICBT_DBG("%s data->sco_num:%d", __func__, data->sco_num);
+
     if (data->sco_num > 0) {
         if (!test_bit(BTUSB_DID_ISO_RESUME, &data->flags)) {
             err = usb_autopm_get_interface(data->isoc ? data->isoc : data->intf);
             if (err < 0) {
                 clear_bit(BTUSB_ISOC_RUNNING, &data->flags);
-                mdelay(URB_CANCELING_DELAY_MS);
                 usb_kill_anchored_urbs(&data->isoc_anchor);
-				printk("%s usb_kill_anchored_urbs after \r\n", __func__);
                 return;
             }
 
             set_bit(BTUSB_DID_ISO_RESUME, &data->flags);
         }
 
-        AICBT_INFO("%s voice settings = 0x%04x", __func__, hdev->voice_setting);
-        if (!(hdev->voice_setting & 0x0003)) {
-            if(data->sco_num == 1)
-                if(check_select_msbc()) {
-                    new_alts = 1;
-                } else {
-                    new_alts = 2;
-                }
-            else {
-              AICBT_INFO("%s: we don't support mutiple sco link for cvsd", __func__);
-              return;
-            }
-        } else{
-            if(check_select_msbc()) {
-                if(data->sco_num == 1)
-                    new_alts = 1;
-                else {
-                    AICBT_INFO("%s: we don't support mutiple sco link for msbc", __func__);
-                    return;
-                }
-            } else {
-                new_alts = 2;
-            }
+        AICBT_INFO("%s voice settings = 0x%04x msbc=%d",
+                   __func__, hdev->voice_setting, check_select_msbc());
+        if (data->sco_num == 1) {
+            /* mSBC (16 kHz WBS) needs >=49 B/ms (alt 5 on AIC8800D80); CVSD uses 17 B/ms (alt 2) */
+            u16 target_mps = (check_select_msbc() || (hdev->voice_setting & 0x0003)) ? 49 : 17;
+            new_alts = aic_find_isoc_alt(data, target_mps);
+        } else {
+            AICBT_INFO("%s: multiple concurrent SCO links not supported", __func__);
+            return;
         }
         if (data->isoc_altsetting != new_alts) {
 
             clear_bit(BTUSB_ISOC_RUNNING, &data->flags);
-            mdelay(URB_CANCELING_DELAY_MS);
             usb_kill_anchored_urbs(&data->isoc_anchor);
 
-			printk("%s set_isoc_interface in \r\n", __func__);
+            AICBT_DBG("%s set_isoc_interface alt=%d", __func__, new_alts);
             if (set_isoc_interface(hdev, new_alts) < 0)
                 return;
-			
         }
-		
-		printk("%s set_isoc_interface out \r\n", __func__);
 
         if (!test_and_set_bit(BTUSB_ISOC_RUNNING, &data->flags)) {
-			printk("%s btusb_submit_isoc_urb\r\n", __func__);
             if (btusb_submit_isoc_urb(hdev, GFP_KERNEL) < 0)
                 clear_bit(BTUSB_ISOC_RUNNING, &data->flags);
             else
@@ -3942,7 +3972,6 @@ static void btusb_work(struct work_struct *work)
 			AICBT_INFO("%s: play_timer start", __func__);
 		}
 #endif
-        mdelay(URB_CANCELING_DELAY_MS);
         usb_kill_anchored_urbs(&data->isoc_anchor);
 
         set_isoc_interface(hdev, 0);
@@ -3965,7 +3994,7 @@ static void btusb_waker(struct work_struct *work)
     usb_autopm_put_interface(data->intf);
 }
 
-int bt_pm_notify(struct notifier_block *notifier, ulong pm_event, void *unused)
+static int bt_pm_notify(struct notifier_block *notifier, ulong pm_event, void *unused)
 {
     struct btusb_data *data;
     firmware_info *fw_info;
@@ -4023,7 +4052,7 @@ int bt_pm_notify(struct notifier_block *notifier, ulong pm_event, void *unused)
     return NOTIFY_DONE;
 }
 
-int bt_reboot_notify(struct notifier_block *notifier, ulong pm_event, void *unused)
+static int bt_reboot_notify(struct notifier_block *notifier, ulong pm_event, void *unused)
 {
     struct btusb_data *data;
     firmware_info *fw_info;
