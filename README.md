@@ -1,4 +1,9 @@
-# AX900 PCIe WiFi 6 + Bluetooth 5.x Linux Driver (`AIC8800D80` / `AIC8800M80P`)FV-AX900Pro
+> [!IMPORTANT]
+> **Este repositório foi descontinuado e substituído por [`xoykor/aic8800-pcie`](https://github.com/xoykor/aic8800-pcie).**
+>
+> Todo o desenvolvimento ativo, correções para kernels modernos (Linux 6.x–7.x) e o pacote AUR ([`aic8800-pcie-dkms`](https://aur.archlinux.org/packages/aic8800-pcie-dkms)) agora estão lá.
+
+# AX900 PCIe WiFi 6 + Bluetooth 5.x Linux Driver (`AIC8800D80` / `AIC8800M80P`) — FV-AX900Pro
 
 <p align="center">
   <img src="docs/fv-ax900pro.png" alt="Placa PCIe FV-AX900Pro (AIC8800D80 / AIC8800M80P) WiFi 6 + Bluetooth" width="360">
